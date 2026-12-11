@@ -10,14 +10,12 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        go: [ '1.27' ]
-    name: Go ${{ matrix.go }} test
     steps:
       - uses: actions/checkout@v7
       - name: Setup go
         uses: actions/setup-go@v7
         with:
-          go-version: ${{ matrix.go }}
+          # go.mod is the single source of truth; was a hardcoded '1.27' matrix
+          # that would silently stay behind go.mod.
+          go-version-file: go.mod
       - run: go test ./...
