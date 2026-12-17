@@ -13,7 +13,7 @@ RUN go install github.com/caddyserver/xcaddy/cmd/xcaddy@latest
 # below when a new caddy-mirror release should be picked up by default.
 RUN /go/bin/xcaddy build \
     --with github.com/loafoe/caddy-token@{{TAG}} \
-    --with github.com/loafoe/caddy-mirror@v0.1.2
+    --with github.com/loafoe/caddy-mirror@v0.1.3
 
 FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 # Run as an unprivileged user rather than root.
