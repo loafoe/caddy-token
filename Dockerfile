@@ -18,6 +18,14 @@ RUN /go/bin/xcaddy build \
 FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 # Run as an unprivileged user rather than root.
 RUN addgroup -S caddy && adduser -S -G caddy caddy
+# Alpine 3.25's openssl package hardened /etc/ssl/private to drwxr-x---
+# root:root, which blocks any non-root uid (including arbitrary uids set via
+# a Kubernetes securityContext, not just the "caddy" user above) from even
+# traversing into it to read a TLS key mounted there. Nothing sensitive
+# lives in the directory itself -- nothing is shipped inside it at all, it's
+# purely a mount point for a Kubernetes Secret volume -- so widen it back to
+# traversable/readable by anyone.
+RUN chmod 0755 /etc/ssl/private
 COPY --from=builder /build/caddy /usr/bin/caddy
 # No file capabilities are set on the binary. An effective-bit file capability
 # (setcap cap_net_bind_service=+ep) makes the kernel refuse to execve() the
