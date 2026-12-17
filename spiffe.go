@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/avast/retry-go/v4"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/spiffe/go-spiffe/v2/bundle/jwtbundle"
@@ -30,6 +31,14 @@ const (
 	K8sWorkloadSocketPath = "unix:///run/spire/sockets/agent.sock"
 	// EnvSpiffeEndpointSocket is the environment variable for the socket path
 	EnvSpiffeEndpointSocket = "SPIFFE_ENDPOINT_SOCKET"
+
+	// initialBundleFetchTimeout bounds how long we wait, at startup, for the
+	// SPIRE agent to issue this workload's SVID. Right after a pod starts
+	// (or a fresh node registers), the agent's registration entry for this
+	// workload may not have propagated yet, so the first FetchJWTBundles
+	// call can fail with PermissionDenied for a few seconds. Retrying here
+	// avoids crash-looping the whole process on that race.
+	initialBundleFetchTimeout = 60 * time.Second
 )
 
 // SpiffeTrustDomain configures a single SPIFFE trust domain
@@ -363,8 +372,24 @@ func newWorkloadBundleSource(ctx context.Context, socketPath string, logger *zap
 		cancel:     cancel,
 	}
 
-	// Fetch initial bundles
-	bundles, err := client.FetchJWTBundles(ctx)
+	// Fetch initial bundles, retrying while the SPIRE agent is still
+	// issuing this workload's identity (see initialBundleFetchTimeout).
+	fetchCtx, fetchCancel := context.WithTimeout(ctx, initialBundleFetchTimeout)
+	defer fetchCancel()
+	bundles, err := retry.DoWithData(func() (*jwtbundle.Set, error) {
+		return client.FetchJWTBundles(fetchCtx)
+	},
+		retry.Context(fetchCtx),
+		retry.Attempts(0),
+		retry.Delay(1*time.Second),
+		retry.MaxDelay(10*time.Second),
+		retry.DelayType(retry.BackOffDelay),
+		retry.LastErrorOnly(true),
+		retry.OnRetry(func(n uint, err error) {
+			logger.Warn("SPIFFE identity not yet issued, retrying initial JWT bundle fetch",
+				zap.Uint("attempt", n+1), zap.Error(err))
+		}),
+	)
 	if err != nil {
 		_ = client.Close()
 		cancel()
