@@ -15,7 +15,7 @@ RUN /go/bin/xcaddy build \
     --with github.com/loafoe/caddy-token@{{TAG}} \
     --with github.com/loafoe/caddy-mirror@v0.1.3
 
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 # Run as an unprivileged user rather than root.
 RUN addgroup -S caddy && adduser -S -G caddy caddy
 # Alpine 3.25's openssl package hardened /etc/ssl/private to drwxr-x---
